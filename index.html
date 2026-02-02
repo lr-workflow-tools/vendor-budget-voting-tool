@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vox Media IT/MPT Vendor Calculator</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #FFF3EA;
+      min-height: 100vh;
+      color: #000;
+    }
+    .app { max-width: 1600px; margin: 0 auto; padding: 20px; }
+
+    .header { text-align: center; margin-bottom: 24px; }
+    .logo { height: 40px; margin-bottom: 12px; }
+    .header h1 { font-size: 1.6rem; font-weight: 700; margin-bottom: 6px; color: #000; }
+    .header p { color: #666; font-size: 0.9rem; }
+
+    .name-input-screen {
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; min-height: 60vh; gap: 24px;
+    }
+    .name-input-screen h2 { font-size: 1.5rem; color: #000; }
+    .name-input-screen input {
+      padding: 14px 20px; font-size: 1.1rem; width: 300px;
+      border: 2px solid #D5B2D5; border-radius: 8px;
+      background: #fff; color: #000; outline: none;
+    }
+    .name-input-screen input:focus { border-color: #C9D068; }
+    .name-input-screen button {
+      padding: 14px 40px; font-size: 1rem; font-weight: 600;
+      background: #000; border: none; border-radius: 8px;
+      color: #fff; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .name-input-screen button:hover { transform: translateY(-2px); box-shadow: 0 4px 20px rgba(0,0,0,0.2); }
+    .name-input-screen button:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    .stats-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+    .stat-card {
+      background: #fff; border-radius: 12px; padding: 16px;
+      border: 1px solid #DEDBD7; box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+    .stat-label { font-size: 0.75rem; color: #666; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+    .stat-value { font-size: 1.4rem; font-weight: 700; }
+    .stat-value.green { color: #7A9E1E; }
+    .stat-value.yellow { color: #D4A900; }
+    .stat-value.purple { color: #9E6B9E; }
+    .stat-value.red { color: #C44; }
+    .stat-note { font-size: 0.7rem; color: #888; margin-top: 4px; }
+
+    .progress-section { margin-bottom: 24px; }
+    .progress-header { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.9rem; }
+    .progress-bar { height: 32px; background: #DEDBD7; border-radius: 16px; overflow: hidden; position: relative; }
+    .progress-fill-high {
+      position: absolute; top: 0; left: 0; height: 100%;
+      background: repeating-linear-gradient(45deg, #FCD951, #FCD951 10px, #F5C842 10px, #F5C842 20px);
+      border-radius: 16px; transition: width 0.4s ease;
+      opacity: 0.7;
+    }
+    .progress-fill-low {
+      position: absolute; top: 0; left: 0; height: 100%;
+      border-radius: 16px; transition: width 0.4s ease, background 0.3s ease;
+      display: flex; align-items: center; padding-left: 12px;
+      font-size: 0.8rem; font-weight: 600; color: #fff;
+    }
+    .progress-fill-low.low { background: #D5B2D5; }
+    .progress-fill-low.medium { background: #C9D068; color: #000; }
+    .progress-fill-low.high { background: #7A9E1E; }
+    .progress-fill-low.exceeded { background: #5A7A00; }
+    .progress-labels {
+      position: absolute; top: 0; left: 0; right: 0; height: 100%;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 12px; font-size: 0.75rem; font-weight: 600; pointer-events: none;
+    }
+    .progress-label-low { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.3); }
+    .progress-label-high { color: #000; }
+    .progress-legend { display: flex; gap: 20px; margin-top: 8px; font-size: 0.75rem; color: #666; }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .legend-dot { width: 12px; height: 12px; border-radius: 3px; }
+    .legend-dot.low-end { background: #7A9E1E; }
+    .legend-dot.high-end { background: repeating-linear-gradient(45deg, #FCD951, #FCD951 4px, #F5C842 4px, #F5C842 8px); }
+
+    .main-content { display: flex; gap: 16px; }
+    .buckets-container { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+
+    .bucket {
+      background: #fff; border-radius: 12px;
+      border: 2px dashed #DEDBD7;
+      padding: 12px; min-height: 420px;
+      transition: border-color 0.2s, background 0.2s;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+    }
+    .bucket.drag-over { border-color: #C9D068; background: rgba(201,208,104,0.1); }
+    .bucket-header { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #DEDBD7; }
+    .bucket-title { font-size: 0.85rem; font-weight: 700; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+    .bucket-icon { font-size: 1rem; }
+    .bucket-subtitle { font-size: 0.7rem; color: #666; line-height: 1.4; }
+    .bucket-total { font-size: 0.9rem; color: #000; font-weight: 700; margin-top: 8px; }
+    .bucket-count { font-size: 0.7rem; color: #888; }
+
+    .bucket.unassigned { border-color: #DEDBD7; background: #FAFAFA; }
+    .bucket.must-have { border-color: #C9D068; }
+    .bucket.could-reduce { border-color: #FCD951; }
+    .bucket.dont-need { border-color: #D5B2D5; }
+    .bucket.learn-more { border-color: #DEDBD7; }
+
+    .bucket.must-have .bucket-title { color: #5A7A00; }
+    .bucket.could-reduce .bucket-title { color: #9E7700; }
+    .bucket.dont-need .bucket-title { color: #8E4A8E; }
+    .bucket.learn-more .bucket-title { color: #666; }
+
+    .vendor-items { display: flex; flex-direction: column; gap: 6px; max-height: 480px; overflow-y: auto; }
+    .vendor-card {
+      background: #FAFAFA; border-radius: 8px;
+      padding: 10px 12px; cursor: grab; user-select: none;
+      transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s;
+      border: 1px solid #eee;
+    }
+    .vendor-card:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); background: #fff; }
+    .vendor-card.dragging { opacity: 0.5; cursor: grabbing; }
+    .vendor-name { font-size: 0.75rem; font-weight: 600; margin-bottom: 3px; line-height: 1.3; color: #000; }
+    .vendor-amount { font-size: 0.85rem; font-weight: 700; color: #000; }
+    .vendor-contract { font-size: 0.65rem; color: #888; margin-top: 2px; }
+    .vendor-contract.soon { color: #C44; }
+    .vendor-contract.unknown { color: #999; font-style: italic; }
+    .vendor-savings { font-size: 0.7rem; color: #5A7A00; font-weight: 600; }
+
+    .reduction-selector {
+      display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap;
+    }
+    .reduction-btn {
+      padding: 4px 8px; font-size: 0.65rem; font-weight: 600;
+      border: 1px solid #DDD; border-radius: 4px;
+      background: #fff; cursor: pointer; transition: all 0.15s;
+    }
+    .reduction-btn:hover { border-color: #FCD951; }
+    .reduction-btn.active { background: #FCD951; border-color: #D4A900; }
+
+    .submit-section { margin-top: 24px; text-align: center; }
+    .submit-btn {
+      padding: 16px 48px; font-size: 1.1rem; font-weight: 600;
+      background: #000; border: none; border-radius: 10px;
+      color: #fff; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .submit-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(0,0,0,0.2); }
+    .submit-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+    .submit-warning { margin-top: 12px; font-size: 0.85rem; color: #9E7700; }
+
+    .success-screen {
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; min-height: 60vh; gap: 20px; text-align: center;
+    }
+    .success-icon { font-size: 4rem; }
+    .success-screen h2 { font-size: 1.8rem; color: #5A7A00; }
+    .success-screen p { color: #666; max-width: 400px; }
+    .reset-btn {
+      padding: 12px 32px; font-size: 1rem;
+      background: transparent; border: 2px solid #000;
+      border-radius: 8px; color: #000; cursor: pointer; transition: background 0.2s;
+    }
+    .reset-btn:hover { background: rgba(0,0,0,0.05); }
+
+    .summary-box {
+      background: #fff; padding: 20px; border-radius: 12px;
+      margin-top: 10px; border: 1px solid #DEDBD7;
+    }
+    .summary-row { display: flex; justify-content: space-between; margin-bottom: 8px; }
+    .summary-label { color: #666; }
+    .summary-value { font-weight: 700; }
+
+    @media (max-width: 1200px) {
+      .buckets-container { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (max-width: 800px) {
+      .buckets-container { grid-template-columns: repeat(2, 1fr); }
+      .stats-bar { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const VENDORS = [
+      { id: 1, name: "CDW Direct (ADOBE)", amount: 534581.35, endMonth: 3 },
+      { id: 2, name: "Formagrid Inc dba Airtable", amount: 319195.67, endMonth: 7 },
+      { id: 3, name: "Dito, LLC (Google Workspace Enterprise)", amount: 273936.74, endMonth: null },
+      { id: 4, name: "SalesForce.com Inc (Slack)", amount: 240188.61, endMonth: null },
+      { id: 5, name: "Okta, Inc.", amount: 223190.08, endMonth: null },
+      { id: 6, name: "Zendesk, Inc.", amount: 142040.00, endMonth: 9 },
+      { id: 7, name: "CDW Direct (NCE M365 APPS FOR ENT)", amount: 140657.76, endMonth: null },
+      { id: 8, name: "GuidePoint Security (DoControl)", amount: 111300.04, endMonth: 7 },
+      { id: 9, name: "CDW Direct (JAMF)", amount: 109390.50, endMonth: null },
+      { id: 10, name: "Dito, LLC (SpinBackup Enterprise)", amount: 96163.21, endMonth: 11 },
+      { id: 11, name: "GuidePoint Security (Crowdstrike)", amount: 94346.11, endMonth: 1 },
+      { id: 12, name: "Misc For AI Initiatives", amount: 90000.00, endMonth: null },
+      { id: 13, name: "Zoom Video Communications", amount: 87600.00, endMonth: null },
+      { id: 14, name: "Lumos App, Inc.", amount: 85049.96, endMonth: null },
+      { id: 15, name: "GuidePoint Security (Abnormal Security)", amount: 72877.09, endMonth: 7 },
+      { id: 16, name: "Dito, LLC (Gemini Enterprise)", amount: 65413.68, endMonth: null },
+      { id: 17, name: "Dropbox Inc.", amount: 61452.83, endMonth: 5 },
+      { id: 18, name: "Park Place Technologies LLC", amount: 52957.60, endMonth: 9 },
+      { id: 19, name: "Flux Consulting, Inc.", amount: 35602.22, endMonth: 5 },
+      { id: 20, name: "Foqal, Inc", amount: 27000.00, endMonth: null },
+      { id: 21, name: "Kandji, Inc.", amount: 24506.04, endMonth: null },
+      { id: 22, name: "Dmarcian Inc", amount: 22500.03, endMonth: 3 },
+      { id: 23, name: "CDW Direct (NCE EMS E5)", amount: 21799.56, endMonth: null },
+      { id: 24, name: "Dito, LLC (Google Workspace Archived)", amount: 18600.00, endMonth: null },
+      { id: 25, name: "GuidePoint Security (Virtru)", amount: 14304.71, endMonth: null },
+      { id: 26, name: "Zapier, Inc.", amount: 12707.28, endMonth: 10 },
+      { id: 27, name: "CDW Direct (NCE O365 FILE STORAGE)", amount: 12411.72, endMonth: null },
+      { id: 28, name: "CDW Direct (RUBRIK License)", amount: 12398.21, endMonth: null },
+      { id: 29, name: "Lucid Software Inc.", amount: 11575.30, endMonth: 2 },
+      { id: 30, name: "TANSA SYSTEMS LLC", amount: 9858.03, endMonth: null },
+      { id: 31, name: "Wasabi Technologies Inc", amount: 9000.00, endMonth: null },
+      { id: 32, name: "Dito, LLC (Google Workspace Frontline)", amount: 7340.99, endMonth: null },
+      { id: 33, name: "Reftab LLC", amount: 6230.42, endMonth: null },
+      { id: 34, name: "ZOHO Corporation (OpsManager)", amount: 5000.00, endMonth: 5 },
+      { id: 35, name: "CDW Direct (NCE SHAREPOINT P1)", amount: 3021.00, endMonth: null },
+      { id: 36, name: "CDW Direct (RUBRIK Support)", amount: 2112.92, endMonth: null },
+      { id: 37, name: "Kaseya (Backupify)", amount: 1638.00, endMonth: null },
+      { id: 38, name: "CDW Direct (NCE VISIO P2)", amount: 725.04, endMonth: null },
+      { id: 39, name: "CDW Direct (NCE PROJECT P3)", amount: 362.52, endMonth: null }
+    ];
+
+    const BUCKETS = {
+      unassigned: { id: 'unassigned', title: 'Unassigned', icon: '📋', subtitle: 'Drag vendors to categorize them', className: 'unassigned' },
+      mustHave: { id: 'mustHave', title: 'Must Have', icon: '✓', subtitle: 'Critical for business operations', className: 'must-have' },
+      couldReduce: { id: 'couldReduce', title: 'Could Reduce', icon: '↓', subtitle: 'Nice to have, select % reduction', className: 'could-reduce' },
+      dontNeed: { id: 'dontNeed', title: "Don't Need", icon: '✕', subtitle: 'Redundant or wasteful', className: 'dont-need' },
+      learnMore: { id: 'learnMore', title: 'Learn More', icon: '?', subtitle: "Need more info to decide", className: 'learn-more' }
+    };
+
+    const SAVINGS_GOAL = 500000;
+    const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+    function formatCurrency(amount) {
+      return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(amount);
+    }
+
+    function getRemainingMonths(endMonth) {
+      // If no end date known, assume full year for calculation purposes
+      if (endMonth === null) return 12;
+      // We're in 2026, so remaining months after contract ends
+      return Math.max(0, 12 - endMonth);
+    }
+
+    function getContractLabel(endMonth) {
+      if (endMonth === null) return { text: 'Unknown end date', soon: false, unknown: true };
+      if (endMonth <= 2) return { text: `Ends ${MONTH_NAMES[endMonth - 1]} 2026`, soon: true, unknown: false };
+      return { text: `Ends ${MONTH_NAMES[endMonth - 1]} 2026`, soon: endMonth <= 6, unknown: false };
+    }
+
+    function VendorCard({ vendor, bucket, reductionPercent, onReductionChange, onDragStart, onDragEnd }) {
+      const contractInfo = getContractLabel(vendor.endMonth);
+      const remainingMonths = getRemainingMonths(vendor.endMonth);
+      const inCouldReduce = bucket === 'couldReduce';
+      const inDontNeed = bucket === 'dontNeed';
+
+      let potentialSavings = 0;
+      if (inDontNeed) {
+        potentialSavings = (vendor.amount / 12) * remainingMonths;
+      } else if (inCouldReduce && reductionPercent) {
+        potentialSavings = ((vendor.amount / 12) * remainingMonths) * (reductionPercent / 100);
+      }
+
+      return (
+        <div
+          className="vendor-card"
+          draggable
+          onDragStart={(e) => onDragStart(e, vendor)}
+          onDragEnd={onDragEnd}
+        >
+          <div className="vendor-name">{vendor.name}</div>
+          <div className="vendor-amount">{formatCurrency(vendor.amount)}/yr</div>
+          <div className={`vendor-contract ${contractInfo.soon ? 'soon' : ''} ${contractInfo.unknown ? 'unknown' : ''}`}>{contractInfo.text}</div>
+          {(inDontNeed || (inCouldReduce && reductionPercent)) && remainingMonths > 0 && (
+            <div className="vendor-savings">
+              2026 Savings: {formatCurrency(potentialSavings)} {vendor.endMonth ? `(${remainingMonths} mo)` : '(full year est.)'}
+            </div>
+          )}
+          {inCouldReduce && (
+            <div className="reduction-selector" onClick={(e) => e.stopPropagation()}>
+              {[25, 50, 75, 100].map(pct => (
+                <button
+                  key={pct}
+                  className={`reduction-btn ${reductionPercent === pct ? 'active' : ''}`}
+                  onClick={(e) => { e.stopPropagation(); onReductionChange(vendor.id, pct); }}
+                  draggable={false}
+                >
+                  {pct}%
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function Bucket({ bucket, vendors, reductionPercents, onReductionChange, onDragOver, onDrop, onDragStart, onDragEnd, isDragOver }) {
+      const calcBucketTotal = () => {
+        return vendors.reduce((sum, v) => {
+          const remaining = getRemainingMonths(v.endMonth);
+          if (bucket.id === 'dontNeed') {
+            return sum + (v.amount / 12) * remaining;
+          } else if (bucket.id === 'couldReduce') {
+            const pct = reductionPercents[v.id] || 0;
+            return sum + ((v.amount / 12) * remaining) * (pct / 100);
+          }
+          return sum + v.amount;
+        }, 0);
+      };
+
+      const total = calcBucketTotal();
+      const showSavings = bucket.id === 'dontNeed' || bucket.id === 'couldReduce';
+
+      return (
+        <div
+          className={`bucket ${bucket.className} ${isDragOver ? 'drag-over' : ''}`}
+          onDragOver={onDragOver}
+          onDrop={(e) => onDrop(e, bucket.id)}
+        >
+          <div className="bucket-header">
+            <div className="bucket-title">
+              <span className="bucket-icon">{bucket.icon}</span>
+              {bucket.title}
+            </div>
+            <div className="bucket-subtitle">{bucket.subtitle}</div>
+            <div className="bucket-total">
+              {showSavings ? `${formatCurrency(total)} savings` : formatCurrency(total)}
+            </div>
+            <div className="bucket-count">{vendors.length} vendor{vendors.length !== 1 ? 's' : ''}</div>
+          </div>
+          <div className="vendor-items">
+            {vendors.map(vendor => (
+              <VendorCard
+                key={vendor.id}
+                vendor={vendor}
+                bucket={bucket.id}
+                reductionPercent={reductionPercents[vendor.id]}
+                onReductionChange={onReductionChange}
+                onDragStart={onDragStart}
+                onDragEnd={onDragEnd}
+              />
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    function App() {
+      const [userName, setUserName] = React.useState('');
+      const [hasStarted, setHasStarted] = React.useState(false);
+      const [submitted, setSubmitted] = React.useState(false);
+      const [bucketAssignments, setBucketAssignments] = React.useState({
+        unassigned: VENDORS.map(v => v.id),
+        mustHave: [],
+        couldReduce: [],
+        dontNeed: [],
+        learnMore: []
+      });
+      const [reductionPercents, setReductionPercents] = React.useState({});
+      const [draggedVendor, setDraggedVendor] = React.useState(null);
+      const [dragOverBucket, setDragOverBucket] = React.useState(null);
+
+      const getVendorsForBucket = (bucketId) => {
+        return bucketAssignments[bucketId].map(id => VENDORS.find(v => v.id === id)).filter(Boolean);
+      };
+
+      const handleReductionChange = (vendorId, percent) => {
+        setReductionPercents(prev => ({
+          ...prev,
+          [vendorId]: prev[vendorId] === percent ? 0 : percent
+        }));
+      };
+
+      const calcTotals = () => {
+        const mustHaveTotal = getVendorsForBucket('mustHave').reduce((s, v) => s + v.amount, 0);
+        const learnMoreTotal = getVendorsForBucket('learnMore').reduce((s, v) => s + v.amount, 0);
+
+        // Calculate savings based on contract end dates
+        const dontNeedSavings = getVendorsForBucket('dontNeed').reduce((s, v) => {
+          const remaining = getRemainingMonths(v.endMonth);
+          return s + (v.amount / 12) * remaining;
+        }, 0);
+
+        const couldReduceSavings = getVendorsForBucket('couldReduce').reduce((s, v) => {
+          const remaining = getRemainingMonths(v.endMonth);
+          const pct = reductionPercents[v.id] || 0;
+          return s + ((v.amount / 12) * remaining) * (pct / 100);
+        }, 0);
+
+        return {
+          totalSpend: mustHaveTotal + learnMoreTotal,
+          savingsHigh: dontNeedSavings + couldReduceSavings,
+          savingsLow: dontNeedSavings,
+          unassignedCount: bucketAssignments.unassigned.length
+        };
+      };
+
+      const totals = calcTotals();
+      const progressPercent = Math.min((totals.savingsLow / SAVINGS_GOAL) * 100, 100);
+      const progressClass = progressPercent >= 100 ? 'exceeded' : progressPercent >= 70 ? 'high' : progressPercent >= 40 ? 'medium' : 'low';
+
+      const handleDragStart = (e, vendor) => {
+        setDraggedVendor(vendor);
+        e.dataTransfer.effectAllowed = 'move';
+      };
+
+      const handleDragEnd = () => {
+        setDraggedVendor(null);
+        setDragOverBucket(null);
+      };
+
+      const handleDragOver = (e, bucketId) => {
+        e.preventDefault();
+        setDragOverBucket(bucketId);
+      };
+
+      const handleDrop = (e, targetBucketId) => {
+        e.preventDefault();
+        if (!draggedVendor) return;
+
+        setBucketAssignments(prev => {
+          const newAssignments = { ...prev };
+          for (const bucketId in newAssignments) {
+            newAssignments[bucketId] = newAssignments[bucketId].filter(id => id !== draggedVendor.id);
+          }
+          newAssignments[targetBucketId] = [...newAssignments[targetBucketId], draggedVendor.id];
+          return newAssignments;
+        });
+
+        // Clear reduction if moved out of couldReduce
+        if (targetBucketId !== 'couldReduce') {
+          setReductionPercents(prev => {
+            const newPcts = { ...prev };
+            delete newPcts[draggedVendor.id];
+            return newPcts;
+          });
+        }
+
+        setDragOverBucket(null);
+      };
+
+      const handleSubmit = () => {
+        const rows = [['Vendor Name', 'Annual Amount', 'Category', 'Reduction %', 'Contract Ends', 'Remaining Months', '2026 Savings', 'Submitted By']];
+        const categoryLabels = {
+          mustHave: 'Must Have',
+          couldReduce: 'Could Reduce',
+          dontNeed: "Don't Need",
+          learnMore: 'Learn More'
+        };
+
+        for (const bucketId of ['mustHave', 'couldReduce', 'dontNeed', 'learnMore']) {
+          for (const vendor of getVendorsForBucket(bucketId)) {
+            const remaining = getRemainingMonths(vendor.endMonth);
+            const pct = reductionPercents[vendor.id] || (bucketId === 'dontNeed' ? 100 : 0);
+            let savings = 0;
+            if (bucketId === 'dontNeed') {
+              savings = (vendor.amount / 12) * remaining;
+            } else if (bucketId === 'couldReduce') {
+              savings = ((vendor.amount / 12) * remaining) * (pct / 100);
+            }
+            rows.push([
+              vendor.name,
+              vendor.amount.toFixed(2),
+              categoryLabels[bucketId],
+              bucketId === 'couldReduce' ? `${pct}%` : (bucketId === 'dontNeed' ? '100%' : '-'),
+              vendor.endMonth ? `${MONTH_NAMES[vendor.endMonth - 1]} 2026` : 'Unknown',
+              vendor.endMonth ? remaining : 'Unknown',
+              savings.toFixed(2),
+              userName
+            ]);
+          }
+        }
+
+        rows.push([]);
+        rows.push(['Summary']);
+        rows.push(['Total Spend (Must Have + Learn More)', totals.totalSpend.toFixed(2)]);
+        rows.push(['Savings High End (adjusted for contracts)', totals.savingsHigh.toFixed(2)]);
+        rows.push(['Savings Low End (adjusted for contracts)', totals.savingsLow.toFixed(2)]);
+        rows.push(['Goal Progress', `${progressPercent.toFixed(1)}%`]);
+
+        const csvContent = rows.map(row => row.map(cell => `"${cell}"`).join(',')).join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `vox-vendor-budget-${userName.replace(/\s+/g, '-').toLowerCase()}-${new Date().toISOString().split('T')[0]}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        setSubmitted(true);
+      };
+
+      const handleReset = () => {
+        setUserName('');
+        setHasStarted(false);
+        setSubmitted(false);
+        setBucketAssignments({
+          unassigned: VENDORS.map(v => v.id),
+          mustHave: [],
+          couldReduce: [],
+          dontNeed: [],
+          learnMore: []
+        });
+        setReductionPercents({});
+      };
+
+      const Logo = () => (
+        <img
+          src="https://logovectorseek.com/wp-content/uploads/2020/10/vox-media-inc-logo-vector.png"
+          alt="Vox Media"
+          className="logo"
+          onError={(e) => { e.target.style.display = 'none'; }}
+        />
+      );
+
+      if (!hasStarted) {
+        return (
+          <div className="app">
+            <div className="name-input-screen">
+              <Logo />
+              <h2>IT/MPT Vendor Calculator</h2>
+              <p style={{color: '#666', maxWidth: 420, textAlign: 'center', lineHeight: 1.5}}>
+                Help prioritize our vendor budget by categorizing each vendor. Savings are calculated based on contract end dates.
+              </p>
+              <input
+                type="text"
+                placeholder="Enter your name"
+                value={userName}
+                onChange={(e) => setUserName(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && userName.trim() && setHasStarted(true)}
+              />
+              <button disabled={!userName.trim()} onClick={() => setHasStarted(true)}>
+                Start Exercise
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      if (submitted) {
+        return (
+          <div className="app">
+            <div className="success-screen">
+              <Logo />
+              <div className="success-icon">🎉</div>
+              <h2>Submission Complete!</h2>
+              <p>Thanks, {userName}! Your categorizations have been downloaded.</p>
+              <div className="summary-box">
+                <div className="summary-row">
+                  <span className="summary-label">Savings Low End</span>
+                  <span className="summary-value" style={{color: '#5A7A00'}}>{formatCurrency(totals.savingsLow)}</span>
+                </div>
+                <div className="summary-row">
+                  <span className="summary-label">Savings High End</span>
+                  <span className="summary-value" style={{color: '#9E7700'}}>{formatCurrency(totals.savingsHigh)}</span>
+                </div>
+                <div className="summary-row" style={{marginTop: 12, paddingTop: 12, borderTop: '1px solid #eee'}}>
+                  <span className="summary-label">Goal Progress</span>
+                  <span className="summary-value">{progressPercent.toFixed(0)}%</span>
+                </div>
+              </div>
+              <div style={{marginTop: 20, padding: '16px 24px', background: '#FCD951', borderRadius: 8, maxWidth: 420}}>
+                <p style={{margin: 0, fontWeight: 600, color: '#000', fontSize: '0.95rem'}}>
+                  📤 Please send your downloaded CSV to Lauren:
+                </p>
+                <div style={{marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8}}>
+                  <div style={{display: 'flex', alignItems: 'center', gap: 8}}>
+                    <span style={{fontSize: '1.1rem'}}>💬</span>
+                    <span style={{fontWeight: 600, color: '#000'}}>Slack DM to Lauren Rabaino</span>
+                  </div>
+                  <div style={{display: 'flex', alignItems: 'center', gap: 8}}>
+                    <span style={{fontSize: '1.1rem'}}>📧</span>
+                    <a href="mailto:lauren.rabaino@voxmedia.com?subject=Vendor Budget Exercise - My Results&body=Hi Lauren,%0D%0A%0D%0AAttached is my vendor budget categorization.%0D%0A%0D%0AThanks!"
+                       style={{color: '#000', fontWeight: 600, textDecoration: 'underline'}}>
+                      lauren.rabaino@voxmedia.com
+                    </a>
+                  </div>
+                </div>
+              </div>
+              <button className="reset-btn" onClick={handleReset} style={{marginTop: 20}}>Start Over</button>
+            </div>
+          </div>
+        );
+      }
+
+      return (
+        <div className="app">
+          <div className="header">
+            <Logo />
+            <h1>Hi {userName}! Categorize Our IT/MPT Vendors</h1>
+            <p>Drag each vendor into a bucket. Goal: identify $500K in 2026 savings.</p>
+          </div>
+
+          <div className="stats-bar">
+            <div className="stat-card">
+              <div className="stat-label">Total Spend (Keep)</div>
+              <div className="stat-value">{formatCurrency(totals.totalSpend)}</div>
+              <div className="stat-note">Must Have + Learn More</div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-label">Savings High End</div>
+              <div className="stat-value yellow">{formatCurrency(totals.savingsHigh)}</div>
+              <div className="stat-note">Don't Need + Could Reduce</div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-label">Savings Low End</div>
+              <div className="stat-value green">{formatCurrency(totals.savingsLow)}</div>
+              <div className="stat-note">Don't Need only</div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-label">Unassigned</div>
+              <div className={`stat-value ${totals.unassignedCount > 0 ? 'red' : 'green'}`}>{totals.unassignedCount}</div>
+              <div className="stat-note">{totals.unassignedCount === 0 ? 'Ready to submit!' : 'vendors remaining'}</div>
+            </div>
+          </div>
+
+          <div className="progress-section">
+            <div className="progress-header">
+              <span>Progress to $500K Savings Goal</span>
+              <span style={{color: progressPercent >= 100 ? '#5A7A00' : '#666'}}>
+                {progressPercent >= 100 ? '🎯 Goal Reached!' : `${formatCurrency(SAVINGS_GOAL)} goal`}
+              </span>
+            </div>
+            <div className="progress-bar">
+              <div className="progress-fill-high" style={{width: `${Math.min((totals.savingsHigh / SAVINGS_GOAL) * 100, 100)}%`}}></div>
+              <div className={`progress-fill-low ${progressClass}`} style={{width: `${Math.min(progressPercent, 100)}%`}}></div>
+              <div className="progress-labels">
+                <span className="progress-label-low">
+                  {progressPercent >= 10 ? `Low: ${formatCurrency(totals.savingsLow)}` : ''}
+                </span>
+                <span className="progress-label-high">
+                  {(totals.savingsHigh / SAVINGS_GOAL) * 100 > progressPercent + 15 ? `High: ${formatCurrency(totals.savingsHigh)}` : ''}
+                </span>
+              </div>
+            </div>
+            <div className="progress-legend">
+              <div className="legend-item">
+                <div className="legend-dot low-end"></div>
+                <span>Low End (Don't Need): {formatCurrency(totals.savingsLow)}</span>
+              </div>
+              <div className="legend-item">
+                <div className="legend-dot high-end"></div>
+                <span>High End (+Could Reduce): {formatCurrency(totals.savingsHigh)}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="main-content">
+            <div className="buckets-container">
+              {Object.values(BUCKETS).map(bucket => (
+                <Bucket
+                  key={bucket.id}
+                  bucket={bucket}
+                  vendors={getVendorsForBucket(bucket.id)}
+                  reductionPercents={reductionPercents}
+                  onReductionChange={handleReductionChange}
+                  onDragOver={(e) => handleDragOver(e, bucket.id)}
+                  onDrop={handleDrop}
+                  onDragStart={handleDragStart}
+                  onDragEnd={handleDragEnd}
+                  isDragOver={dragOverBucket === bucket.id}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="submit-section">
+            <button
+              className="submit-btn"
+              onClick={handleSubmit}
+              disabled={totals.unassignedCount > 0}
+            >
+              Submit My Categorizations
+            </button>
+            {totals.unassignedCount > 0 && (
+              <div className="submit-warning">
+                Please categorize all {totals.unassignedCount} remaining vendor{totals.unassignedCount !== 1 ? 's' : ''} before submitting
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.render(<App />, document.getElementById('root'));
+  </script>
+</body>
+</html>
